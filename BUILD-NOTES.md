@@ -97,8 +97,8 @@ tar -xzf data.tar.gz
 ## 6. 构建与下载
 
 - 推送 `Closure/**` 分支或手动 `workflow_dispatch` 触发
-- 产物：Actions Artifacts（30 天）+ 自动 Release（长期）
+- 产物：Actions Artifacts（30 天）
 - 关键校验步骤（编译后自动执行）：确认 `cdc_ether.ko`/`usbnet.ko`/`rndis_host.ko` 已生成，
   且镜像 manifest 内含 `kmod-usb-net-cdc-ether`、`mwan3`、`luci-app-mwan3` 等
-- 刷机：用 Release 里的 `*squashfs-sysupgrade.itb`，先读 `Flash-NAND/README.md`，
+- 刷机：用 Actions Artifacts 里的 `*squashfs-sysupgrade.itb`，先读 `Flash-NAND/README.md`，
   刷前 `cat /proc/mtd` 确认 `mtd0 = ubi`（NAND），并 `sysupgrade -b` 备份到电脑

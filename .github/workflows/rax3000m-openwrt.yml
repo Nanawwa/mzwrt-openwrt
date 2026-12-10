@@ -7,14 +7,9 @@ on:
     branches:
       - 'Closure/**'
   workflow_dispatch:
-    inputs:
-      openwrt_ver:
-        description: '覆盖 build/version.conf 里的 OpenWrt 版本（留空则用文件里的值）'
-        required: false
-        default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: rax3000m-usb-${{ github.ref }}
@@ -81,15 +76,15 @@ jobs:
         run: |
           set -euo pipefail
           source "${GITHUB_WORKSPACE}/build-repo/build/version.conf"
-          if [ -n "${{ github.event.inputs.openwrt_ver }}" ]; then
-            OPENWRT_VER="${{ github.event.inputs.openwrt_ver }}"
-          fi
-          echo "Building OpenWrt v${OPENWRT_VER}"
+          echo "Building OpenWrt v${OPENWRT_VER} at ${OPENWRT_COMMIT_SHA}"
           echo "OPENWRT_VER=${OPENWRT_VER}" >> "${GITHUB_ENV}"
-          git clone -b "v${OPENWRT_VER}" --single-branch --depth=1 \
-            https://github.com/openwrt/openwrt.git "${OPENWRT_DIR}"
+          git init "${OPENWRT_DIR}"
           cd "${OPENWRT_DIR}"
-          git log --oneline -1
+          git remote add origin https://github.com/openwrt/openwrt.git
+          git fetch --depth=1 origin "${OPENWRT_COMMIT_SHA}"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "${OPENWRT_COMMIT_SHA}"
+          git log -1 --format='%H %s'
 
       - name: Install feeds
         working-directory: ${{ env.WORK_ROOT }}/openwrt
@@ -117,7 +112,7 @@ jobs:
           make defconfig
 
           echo "== 校验目标与关键软件包是否真的落在 .config 里 =="
-          grep -Fx 'CONFIG_TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m=y' .config
+          grep -Fx 'CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m=y' .config
           grep -Fx 'CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y' .config
           grep -Fx 'CONFIG_PACKAGE_kmod-usb-net-rndis=y' .config
           grep -Fx 'CONFIG_PACKAGE_mwan3=y' .config
@@ -158,7 +153,12 @@ jobs:
           set -euo pipefail
           OUT="bin/targets/mediatek/filogic"
           echo "== 内核模块 .ko =="
-          find build_dir -type f \( -name 'cdc_ether.ko' -o -name 'usbnet.ko' -o -name 'rndis_host.ko' -o -name 'mii.ko' \) | sort
+          MODULES="$(find build_dir -type f \( -name 'cdc_ether.ko' -o -name 'cdc_ether.ko.gz' -o -name 'usbnet.ko' -o -name 'usbnet.ko.gz' -o -name 'rndis_host.ko' -o -name 'rndis_host.ko.gz' -o -name 'mii.ko' -o -name 'mii.ko.gz' \) | sort)"
+          printf '%s\n' "$MODULES"
+          grep -Eq '/cdc_ether\.ko(\.gz)?$' <<<"$MODULES"
+          grep -Eq '/usbnet\.ko(\.gz)?$' <<<"$MODULES"
+          grep -Eq '/mii\.ko(\.gz)?$' <<<"$MODULES"
+          grep -Eq '/rndis_host\.ko(\.gz)?$' <<<"$MODULES"
           echo "== 目标包 =="
           ls -1 "$OUT"/packages/ | grep -E '^(kmod-usb-net|kmod-mii|mwan3_|luci-app-mwan3|kmod-tcp-bbr|kmod-sched-fq-pie)' || true
           test -n "$(ls "$OUT"/packages/kmod-usb-net-cdc-ether_*.ipk 2>/dev/null)"
@@ -186,8 +186,14 @@ jobs:
           if [ -d "${OUT}/packages" ]; then
             tar -czf "${GITHUB_WORKSPACE}/firmware/packages.tar.gz" -C "${OUT}" packages
           fi
-          find "${OUT}" -maxdepth 1 -type f \( -name '*.itb' -o -name '*.bin' -o -name '*.manifest' \) \
-            -exec cp -a {} "${GITHUB_WORKSPACE}/firmware/" \;
+          for pattern in \
+            'openwrt-*-mediatek-filogic-cmcc_rax3000m-squashfs-sysupgrade.itb' \
+            'openwrt-*-mediatek-filogic-cmcc_rax3000m-initramfs-recovery.itb'; do
+            matches=( "${OUT}"/$pattern )
+            test -f "${matches[0]}"
+            cp -a "${matches[@]}" "${GITHUB_WORKSPACE}/firmware/"
+          done
+          cp -a "${OUT}"/*.manifest "${GITHUB_WORKSPACE}/firmware/"
           cd "${GITHUB_WORKSPACE}/firmware"
           sha256sum * > SHA256SUMS
           ls -lah
@@ -201,26 +207,3 @@ jobs:
           path: firmware/*
           if-no-files-found: error
           retention-days: 30
-
-      - name: Publish release
-        if: success()
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ env.OPENWRT_VER }}-usb-${{ github.run_number }}
-          name: RAX3000M-NAND-USB-${{ env.OPENWRT_VER }}-build${{ github.run_number }}
-          body: |
-            自维护构建：OpenWrt ${{ env.OPENWRT_VER }} · CMCC RAX3000M **NAND**
-            （EMMC 机型不可刷）
-
-            包含：
-            - `kmod-usb-net-cdc-ether` / `kmod-usb-net-rndis`（U30 Air 有线共享 / 手机 USB 共享）
-            - `mwan3` + `luci-app-mwan3`（双 WAN 分流与故障切换）
-            - BBR、fq_pie、packet_steering、conntrack 32768
-            - Tailscale、WoL(`etherwake` + `luci-app-wol`)、USB 存储（ext4/ntfs3/exfat/vfat）
-
-            刷写：使用本 Release 里的 `*squashfs-sysupgrade.itb`，并先看 `Flash-NAND/README.md`。
-            刷前务必确认机型为 NAND（`cat /proc/mtd` 里 `mtd0 = ubi`），并做好 `sysupgrade -b` 备份。
-          files: |
-            firmware/*
-          fail_on_unmatched_files: true
-          make_latest: true

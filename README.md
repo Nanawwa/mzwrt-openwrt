@@ -248,12 +248,12 @@ netstat -lntp 2>/dev/null | grep -E ':53|:3000|:8080' || ss -lntp | grep -E ':53
 
 ### 怎么触发
 
-推送 `Closure/**` 分支，或手动 `workflow_dispatch`。产物在 Actions Artifacts（保留 30 天）
-以及自动创建的 Release 里（长期可下）。编译完成后会自动核验 `cdc_ether.ko` 等内核模块是否真的
+推送 `Closure/**` 分支，或手动 `workflow_dispatch`。产物在 Actions Artifacts（保留 30 天）。
+编译完成后会自动核验 `cdc_ether.ko` 等内核模块是否真的
 生成、镜像 manifest 里是否真的含 `kmod-usb-net-cdc-ether`、`mwan3`、`luci-app-mwan3`。
 
 ### 刷机
 
-使用 Release 里的 `*squashfs-sysupgrade.itb`；先读 [Flash-NAND/README.md](Flash-NAND/README.md)。
+使用 Actions 构建产物里的 `*squashfs-sysupgrade.itb`；先读 [Flash-NAND/README.md](Flash-NAND/README.md)。
 刷前 `cat /proc/mtd` 确认 `mtd0 = ubi`（NAND 机型），并 `sysupgrade -b` 备份到电脑。
 **EMMC 机型不要刷本镜像。**
