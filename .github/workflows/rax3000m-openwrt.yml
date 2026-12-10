@@ -112,7 +112,7 @@ jobs:
           make defconfig
 
           echo "== 校验目标与关键软件包是否真的落在 .config 里 =="
-          grep -Fx 'CONFIG_TARGET_DEVICE_mediatek_filogic_DEVICE_cmcc_rax3000m=y' .config
+          grep -Fx 'CONFIG_TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m=y' .config
           grep -Fx 'CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y' .config
           grep -Fx 'CONFIG_PACKAGE_kmod-usb-net-rndis=y' .config
           grep -Fx 'CONFIG_PACKAGE_mwan3=y' .config
@@ -162,7 +162,7 @@ jobs:
           echo "== 目标包 =="
           ls -1 "$OUT"/packages/ | grep -E '^(kmod-usb-net|kmod-mii|mwan3_|luci-app-mwan3|kmod-tcp-bbr|kmod-sched-fq-pie)' || true
           test -n "$(ls "$OUT"/packages/kmod-usb-net-cdc-ether_*.ipk 2>/dev/null)"
-          test -n "$(ls "$OUT"/packages/mwan3_*.ipk 2>/dev/null)"
+          test -n "$(find bin -type f -name 'mwan3_*.ipk' -print -quit)"
           echo "== 镜像 manifest =="
           MAN="$(ls "$OUT"/*.manifest)"
           echo "$MAN"
@@ -187,8 +187,8 @@ jobs:
             tar -czf "${GITHUB_WORKSPACE}/firmware/packages.tar.gz" -C "${OUT}" packages
           fi
           for pattern in \
-            'openwrt-*-mediatek-filogic-cmcc_rax3000m-squashfs-sysupgrade.itb' \
-            'openwrt-*-mediatek-filogic-cmcc_rax3000m-initramfs-recovery.itb'; do
+            'openwrt-*cmcc_rax3000m-squashfs-sysupgrade.itb' \
+            'openwrt-*cmcc_rax3000m-initramfs-recovery.itb'; do
             matches=( "${OUT}"/$pattern )
             test -f "${matches[0]}"
             cp -a "${matches[@]}" "${GITHUB_WORKSPACE}/firmware/"
@@ -197,7 +197,7 @@ jobs:
           cd "${GITHUB_WORKSPACE}/firmware"
           sha256sum * > SHA256SUMS
           ls -lah
-          test -n "$(ls -1 *_squashfs-sysupgrade.itb)"
+          test -n "$(ls -1 *-squashfs-sysupgrade.itb)"
 
       - name: Upload artifact
         if: success()
