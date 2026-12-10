@@ -1,0 +1,6 @@
+#!/bin/sh
+# 首次启动：启用 packet_steering（MzWrt 公开的调优项之一）
+uci -q set network.globals.packet_steering='1'
+uci -q commit network
+
+exit 0

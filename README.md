@@ -221,3 +221,39 @@ netstat -lntp 2>/dev/null | grep -E ':53|:3000|:8080' || ss -lntp | grep -E ':53
 - **MediaTek**：感谢 MediaTek 提供的 Filogic 系列芯片，为我们的路由器硬件提供了稳定的支持。
 
 此外，还要感谢所有贡献者和社区成员，他们的努力和建议使得这一切成为可能。
+
+## 自维护构建（Nanawwa）
+
+本仓库是 MzWrt 配置仓库的 fork，用于在本账号下独立编译、独立维护 RAX3000M **NAND** 固件。
+
+- **基线**：上游 `openwrt/openwrt` **v24.10.8** —— 与 MzWrt 官方 workflow 克隆的是同一个 tag
+- **不依赖任何私有仓库或 secrets**：构建不再读取 `mzwrt/config`
+- **新增能力**：`kmod-usb-net-cdc-ether`（U30 Air 等有线 USB 共享）、`kmod-usb-net-rndis`、
+  `mwan3` + `luci-app-mwan3`（双 WAN 分流 / 故障切换）
+- **保留的公开调优**：BBR、`fq_pie`、`packet_steering`、`tcp_slow_start_after_idle=0`、
+  `tcp_mtu_probing=1`、`nf_conntrack_max=32768`、`vm.min_free_kbytes`
+- **保留的常用能力**：Tailscale、WoL（`etherwake` + `luci-app-wol`）、USB 存储（ext4/ntfs3/exfat/vfat）
+- **默认 LAN**：`192.168.20.1`
+- **flow offloading**：默认关闭（与 mwan3 按 WAN 策略分流冲突），需要时在 LuCI 手动开
+
+为什么是"重写构建"而不是"给 MzWrt 打补丁"：`mzwrt/mzwrt-openwrt` 仓库内**没有 OpenWrt 源码**，
+也没有驱动或 patch 目录；它的真实定制（内核裁剪、diy 脚本、OpenClash/AGH 集成）放在私有仓库
+`mzwrt/config` 里，对公开账号 404。可复刻的公开事实与反推证据全部记录在
+**[BUILD-NOTES.md](BUILD-NOTES.md)**，包括用 `packages.tar.gz` 与 `modules.builtin`
+证明"USB 网络栈在该固件里根本不存在"。
+
+> ⚠️ 铁律：不要往任何第三方固件里混装官方 `kmod-*`（`cdc_ether`/`usbnet`/`mii` 等）。
+> 内核版本串 `6.6.144~<config-hash>` 不同 → 模块 vermagic 不匹配 → 内核 panic。
+> 需要新模块就改 `build/rax3000m.config` 重新构建，从同一次产物里取 `packages.tar.gz`。
+
+### 怎么触发
+
+推送 `Closure/**` 分支，或手动 `workflow_dispatch`。产物在 Actions Artifacts（保留 30 天）
+以及自动创建的 Release 里（长期可下）。编译完成后会自动核验 `cdc_ether.ko` 等内核模块是否真的
+生成、镜像 manifest 里是否真的含 `kmod-usb-net-cdc-ether`、`mwan3`、`luci-app-mwan3`。
+
+### 刷机
+
+使用 Release 里的 `*squashfs-sysupgrade.itb`；先读 [Flash-NAND/README.md](Flash-NAND/README.md)。
+刷前 `cat /proc/mtd` 确认 `mtd0 = ubi`（NAND 机型），并 `sysupgrade -b` 备份到电脑。
+**EMMC 机型不要刷本镜像。**
