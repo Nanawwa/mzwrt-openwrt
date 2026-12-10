@@ -55,6 +55,7 @@ make defconfig
 
 for option in \
     TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m \
+    KERNEL_CC_OPTIMIZE_FOR_SIZE \
     LUCI_LANG_zh_Hans \
     PACKAGE_luci-theme-argon PACKAGE_luci-i18n-base-zh-cn \
     PACKAGE_luci-app-openclash PACKAGE_luci-app-adguardhome PACKAGE_adguardhome \

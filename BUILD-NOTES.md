@@ -24,7 +24,9 @@
 
 构建复刻发布镜像内实际安装的 294 项包及其传递依赖，涵盖 Argon 主题、简体中文、OpenClash、AdGuardHome、USB 存储、BBR、fq_pie、zram、NTFS3、exFAT、ext4、Wi-Fi 和硬件加密依赖。另加 Tailscale、WoL、USB 共享及 mwan3 所需包。OpenClash、Argon 和 AdGuardHome 直接使用该次构建日志关联的公开 feed revision。
 
-首启设置与上游脚本效果对齐，默认 LuCI 中文和 Argon 主题、上海时区、NTP、packet steering、conntrack 与 TCP 调优。新增 USB ECM/RNDIS、mwan3、LuCI mwan3、所需 iptables 包、Tailscale、WoL，并把默认 LAN 设为此前现场使用的 `192.168.20.1`。Double-WAN 和卸载同时启用可能影响 mwan3 策略路由，因此默认不开启软件或硬件 flow offloading。
+首启设置与上游脚本效果对齐，默认 LuCI 中文和 Argon 主题、上海时区、NTP、packet steering、软件及硬件 flow offloading、conntrack 与 TCP 调优。`fstrim` 与 `f2fsck` 包也已纳入。上游说明建议定期运行 `fstrim`，公开镜像中没有发现定时任务配置，因此本构建提供命令但不擅自安排周期。新增 USB ECM/RNDIS、mwan3、LuCI mwan3、所需 iptables 包、Tailscale、WoL，并把默认 LAN 设为此前现场使用的 `192.168.20.1`。软件和硬件卸载按 MzWrt 发布镜像的首启配置启用。由于本构建新增 mwan3，双 WAN 切换时仍需在实机确认策略路由与卸载行为。
+
+MzWrt 发布说明还记录了偏向体积的内核、关闭 memcg、MPTCP、io_uring、ELF core、Magic SysRq、DebugFS，以及 OpenSSL 关闭 compression、AFALG、devcrypto 并偏好 ChaCha。当前配置已加入能从公开 24.10.8 配置项直接确认的这些开关。Release 附件未包含 `config.buildinfo`，所以没有把这一部分描述成完整内核配置复原。
 
 上游 `mzwrt/package-lite` 还含一份 `600-custom-change-txpower-and-dfs.patch`，会把 CN、US 等无线监管数据库的功率和 DFS 规则改到高于标准 OpenWrt 的值。为保持地区发射限制，本构建不应用这一射频功率覆盖，使用 OpenWrt 原版监管数据库。这是公开配置中已发现并明确保留标准值的一项差异。
 

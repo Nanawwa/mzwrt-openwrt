@@ -21,7 +21,7 @@ if [[ -s "$work/missing" ]]; then
 fi
 for package in kmod-mt7915e kmod-mt76-core kmod-mt76-connac kmod-mt7981-firmware \
     kmod-usb3 kmod-usb-storage kmod-usb-net-cdc-ether kmod-usb-net-rndis \
-    kmod-usb-net kmod-mii mwan3 luci-app-mwan3; do
+    kmod-usb-net kmod-mii fstrim f2fsck mwan3 luci-app-mwan3; do
     grep -Fx "$package" "$work/packages"
 done
 
@@ -56,6 +56,8 @@ test -x "$root/etc/init.d/openclash"
 grep -F "luci.main.lang='zh_cn'" "$root/etc/uci-defaults/99-mzwrt-network"
 grep -F "luci.main.mediaurlbase='/luci-static/argon'" "$root/etc/uci-defaults/99-mzwrt-network"
 grep -F '192.168.20.1' "$root/bin/config_generate"
+grep -F "uci set firewall.@defaults[0].flow_offloading='1'" "$root/etc/uci-defaults/99-mzwrt-network"
+grep -F "uci set firewall.@defaults[0].flow_offloading_hw='1'" "$root/etc/uci-defaults/99-mzwrt-network"
 grep -Fx 'net.core.default_qdisc = fq_pie' "$root/etc/sysctl.d/98-mzwrt.conf"
 grep -Fx 'vm.min_free_kbytes = 24576' "$root/etc/sysctl.d/98-mzwrt.conf"
 jq -e '."luci-theme-argon".read.file["/bin/cat /sys/class/thermal/thermal_zone*/temp"] == ["exec"]' \
