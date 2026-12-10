@@ -1,0 +1,70 @@
+MzWrt OpenClash 调优参考（RAX3000M / MT7981，自维护双 WAN 版）
+=====================================================
+
+目标
+----
+- 非跨境（国内 DIRECT）：按 mwan3 的 WAN 策略路由转发
+- 跨境（PROXY）：吞吐尽量高 → 依赖「好节点」+ TUN + 内核 BBR（system stack）
+
+一、固件侧（已默认）
+------------------
+1. 为保证 mwan3 双 WAN 策略路由，flow_offloading 与 flow_offloading_hw 保持关闭
+2. network.globals.packet_steering = 1
+3. tcp_congestion_control = bbr ，default_qdisc = fq_pie
+4. 放大 tcp_rmem/tcp_wmem（最大 8MB），tcp_slow_start_after_idle = 0
+
+二、OpenClash / Mihomo 推荐（LuCI 或配置文件）
+------------------------------------------
+【运行模式】
+- 推荐：Fake-IP + TUN（或 en_mode 含 tun）
+- 不要用纯 gvisor 栈追跨境速度；出站请用：
+    stack: system
+  （或 LuCI「协议栈」选 System）
+  这样连节点的 TCP 走内核，才能吃到 BBR + 大窗口。
+
+【规则 / 分流】（国内快的关键）
+- 运行模式：Rule
+- 开启「绕过中国大陆 IP / 大陆域名直连」（china_ip_route / 同类开关）
+- GEOIP CN、国内域名 → DIRECT
+- 只有需要跨境的流量 → PROXY / 自动选择
+这样国内直连会按当前 mwan3 策略选择 WAN；全局代理会拖慢所有国内访问。
+
+【DNS】（与 AdGuardHome 共存）
+- 若 AGH 做上游广告拦截：
+  - OpenClash DNS 开启
+  - Fake-IP 可开（跨境解析快）；个别银行/游戏异常再对域名加白名单
+  - 不要让 AGH 与 Clash 抢同一 :53 无序转发；常见稳妥拓扑：
+      客户端 → 路由器 Dnsmasq/AGH →（需代理的）再进 Clash DNS
+  - 或：局域网 DNS 指 AGH，AGH 上游走 Clash 混合端口（按你现网二选一，勿双重假 IP）
+
+【代理族 / 节点】（跨境上限几乎总在这里）
+- 延迟低不代表下载快；用「自动选择 / URL-Test」看「下载测速」或自己 iperf/多线程测
+- 优先：优质落地 IP 的 Trojan/VLESS Reality、Hysteria2、TUIC 等
+- 同一出口避免叠太多中转；MTU 异常时在节点或 TUN 里降到 1280~1400
+- 开启 TCP 并发（tcp-concurrent）若你的核心版本支持
+
+【与 mwan3 的关系】
+- 此构建需由 mwan3 决定 wan 与 USB WAN 的策略路由。
+- 因此默认不打开软件或硬件 flow offloading。
+- 按需在 OpenClash 中确认规则模式和 DIRECT / PROXY 分流。
+
+三、刷机后快速自检
+----------------
+# 默认不启用 flow offloading，以保留 mwan3 策略路由
+sysctl net.ipv4.tcp_congestion_control net.core.default_qdisc
+# 国内：关代理或走 DIRECT 测速（应接近宽带口径）
+# 跨境：仅测代理节点下载；对比 stack=system vs gvisor
+
+四、不要做的事
+-------------
+- mwan3 双 WAN 配置依赖策略路由，本构建保持 flow offloading 关闭
+- 不要 Global 模式日常上网
+- 不要指望 sysctl 单独把百兆节点变成千兆；节点与线路质量优先
+
+五、内核更新：下载 100% 后「更新失败」
+--------------------------------
+- RAX3000M 正确包名：clash-linux-arm64.tar.gz（Meta）
+- 100% 之后还会：gzip -t → tar 解压 → chmod → 内核 -v 校验
+- 优先：OpenClash 设置里改 Github CDN（jsdelivr 等），或手动上传该包
+- 查因：logread -e openclash
+- 手动：解压后二进制放到 /etc/openclash/core/clash_meta ，chmod 755，执行 -v 确认

@@ -1,7 +1,6 @@
-name: Build RAX3000M NAND (USB tether + mwan3)
+name: Build RAX3000M NAND (MzWrt + USB)
 
-# 自维护构建：不读取 mzwrt/config 等私有仓库，不需要任何 secrets。
-# 基线为上游 OpenWrt 24.10.8（MzWrt 的 workflow 克隆的也是同一个 tag）。
+# Builds the MzWrt reconstruction from pinned public sources.
 on:
   push:
     branches:
@@ -86,40 +85,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "${OPENWRT_COMMIT_SHA}"
           git log -1 --format='%H %s'
 
-      - name: Install feeds
+      - name: Apply MzWrt feeds, settings and configuration
         working-directory: ${{ env.WORK_ROOT }}/openwrt
-        run: |
-          set -euo pipefail
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
-
-      - name: Configure RAX3000M NAND image
-        working-directory: ${{ env.WORK_ROOT }}/openwrt
-        run: |
-          set -euo pipefail
-          cp "${GITHUB_WORKSPACE}/build-repo/build/rax3000m.config" .config
-
-          # 默认 LAN 改为 192.168.20.1（与现场设备一致）
-          sed -i 's/192\.168\.1\.1/192.168.20.1/g' package/base-files/files/bin/config_generate
-
-          # 首启 uci-defaults 与 sysctl 调优
-          mkdir -p package/base-files/files/etc/uci-defaults package/base-files/files/etc/sysctl.d
-          install -m 0755 "${GITHUB_WORKSPACE}/build-repo/build/99-mzwrt-network" \
-            package/base-files/files/etc/uci-defaults/99-mzwrt-network
-          install -m 0644 "${GITHUB_WORKSPACE}/build-repo/build/99-mzwrt-network.conf" \
-            package/base-files/files/etc/sysctl.d/99-mzwrt-network.conf
-
-          make defconfig
-
-          echo "== 校验目标与关键软件包是否真的落在 .config 里 =="
-          grep -Fx 'CONFIG_TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m=y' .config
-          grep -Fx 'CONFIG_PACKAGE_kmod-usb-net-cdc-ether=y' .config
-          grep -Fx 'CONFIG_PACKAGE_kmod-usb-net-rndis=y' .config
-          grep -Fx 'CONFIG_PACKAGE_mwan3=y' .config
-          grep -Fx 'CONFIG_PACKAGE_luci-app-mwan3=y' .config
-          grep -Fx 'CONFIG_PACKAGE_kmod-tcp-bbr=y' .config
-          grep -Fx 'CONFIG_PACKAGE_kmod-sched-fq-pie=y' .config
-          grep -Fx 'CONFIG_PACKAGE_luci=y' .config
+        run: bash "${GITHUB_WORKSPACE}/build-repo/build/prepare-mzwrt.sh"
 
       - name: Download sources
         working-directory: ${{ env.WORK_ROOT }}/openwrt
@@ -147,28 +115,9 @@ jobs:
           echo "----- tail -----"
           tail -120 /tmp/build.log || true
 
-      - name: Verify kernel modules actually built and shipped
+      - name: Verify MzWrt packages and sysupgrade contents
         working-directory: ${{ env.WORK_ROOT }}/openwrt
-        run: |
-          set -euo pipefail
-          OUT="bin/targets/mediatek/filogic"
-          echo "== 内核模块 .ko =="
-          MODULES="$(find build_dir -type f \( -name 'cdc_ether.ko' -o -name 'cdc_ether.ko.gz' -o -name 'usbnet.ko' -o -name 'usbnet.ko.gz' -o -name 'rndis_host.ko' -o -name 'rndis_host.ko.gz' -o -name 'mii.ko' -o -name 'mii.ko.gz' \) | sort)"
-          printf '%s\n' "$MODULES"
-          grep -Eq '/cdc_ether\.ko(\.gz)?$' <<<"$MODULES"
-          grep -Eq '/usbnet\.ko(\.gz)?$' <<<"$MODULES"
-          grep -Eq '/mii\.ko(\.gz)?$' <<<"$MODULES"
-          grep -Eq '/rndis_host\.ko(\.gz)?$' <<<"$MODULES"
-          echo "== 目标包 =="
-          ls -1 "$OUT"/packages/ | grep -E '^(kmod-usb-net|kmod-mii|mwan3_|luci-app-mwan3|kmod-tcp-bbr|kmod-sched-fq-pie)' || true
-          test -n "$(ls "$OUT"/packages/kmod-usb-net-cdc-ether_*.ipk 2>/dev/null)"
-          test -n "$(find bin -type f -name 'mwan3_*.ipk' -print -quit)"
-          echo "== 镜像 manifest =="
-          MAN="$(ls "$OUT"/*.manifest)"
-          echo "$MAN"
-          for p in kmod-usb-net-cdc-ether kmod-usb-net-rndis kmod-usb-net kmod-mii mwan3 luci-app-mwan3 kmod-tcp-bbr kmod-sched-fq-pie luci firewall4 dnsmasq; do
-            if grep -q "^${p} " "$MAN"; then echo "OK   ${p}"; else echo "FAIL ${p}" >&2; exit 1; fi
-          done
+        run: bash "${GITHUB_WORKSPACE}/build-repo/build/verify-firmware.sh"
 
       - name: Save ccache
         if: always()
@@ -194,6 +143,7 @@ jobs:
             cp -a "${matches[@]}" "${GITHUB_WORKSPACE}/firmware/"
           done
           cp -a "${OUT}"/*.manifest "${GITHUB_WORKSPACE}/firmware/"
+          cp -a "${OUT}/config.buildinfo" "${OUT}/feeds.buildinfo" "${GITHUB_WORKSPACE}/firmware/"
           cd "${GITHUB_WORKSPACE}/firmware"
           sha256sum * > SHA256SUMS
           ls -lah
