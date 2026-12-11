@@ -22,7 +22,8 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
       OPENWRT_DIR: openwrt
       WORK_ROOT: /mnt/openwrt
-      CCACHE_MAXSIZE: 2G
+      CCACHE_DIR: /mnt/openwrt/ccache
+      CCACHE_MAXSIZE: 5G
 
     steps:
       - name: Check out our build repository
@@ -47,7 +48,7 @@ jobs:
           sudo apt-get update -yqq
           sudo apt-get install -yqq --no-install-recommends \
             ack antlr3 asciidoc autoconf automake autopoint \
-            binutils bison build-essential bzip2 ccache cmake cpio curl \
+            binutils bison build-essential bzip2 ccache cmake cpio curl fakeroot \
             device-tree-compiler ecj fastjar flex gawk gettext \
             gcc-multilib g++-multilib git gnutls-dev gperf haveged \
             help2man intltool jq libelf-dev libgmp3-dev libltdl-dev \
@@ -59,6 +60,7 @@ jobs:
             unzip wget zlib1g-dev
           sudo mkdir -p "${WORK_ROOT}"
           sudo chown "${USER}:${USER}" "${WORK_ROOT}"
+          mkdir -p "${CCACHE_DIR}"
           ccache --version | head -1
 
       - name: Clone OpenWrt source
@@ -84,7 +86,7 @@ jobs:
         id: ccache
         uses: actions/cache/restore@v4
         with:
-          path: ${{ env.WORK_ROOT }}/openwrt/.ccache
+          path: ${{ env.CCACHE_DIR }}
           key: ccache-rax3000m-${{ github.run_id }}
           restore-keys: |
             ccache-rax3000m-
@@ -115,16 +117,20 @@ jobs:
           echo "----- tail -----"
           tail -120 /tmp/build.log || true
 
+      - name: Show ccache statistics
+        if: always()
+        run: ccache --show-stats
+
       - name: Verify MzWrt packages and sysupgrade contents
         id: verify
         working-directory: ${{ env.WORK_ROOT }}/openwrt
         run: bash "${GITHUB_WORKSPACE}/build-repo/build/verify-firmware.sh"
 
       - name: Save ccache
-        if: ${{ !cancelled() && steps.verify.outcome != 'skipped' && steps.ccache.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() }}
         uses: actions/cache/save@v4
         with:
-          path: ${{ env.WORK_ROOT }}/openwrt/.ccache
+          path: ${{ env.CCACHE_DIR }}
           key: ccache-rax3000m-${{ github.run_id }}
 
       - name: Preserve inputs for a failed verification

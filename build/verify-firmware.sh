@@ -56,7 +56,7 @@ PY
 # GitHub-hosted runners do not grant the verifier permission to create device
 # nodes such as /dev/console. They are irrelevant to the file and package
 # checks below, so keep extracting after those non-fatal write errors.
-unsquashfs -offset "$offset" -no-xattrs -ignore-errors -d "$work/root" "$image"
+fakeroot unsquashfs -offset "$offset" -no-xattrs -ignore-errors -d "$work/root" "$image"
 root="$work/root"
 test -s "$root/usr/lib/lua/luci/i18n/base.zh-cn.lmo"
 test -s "$root/usr/lib/lua/luci/i18n/argon-config.zh-cn.lmo"
