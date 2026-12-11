@@ -60,9 +60,17 @@ for option in \
     PACKAGE_luci-theme-argon PACKAGE_luci-i18n-base-zh-cn \
     PACKAGE_luci-app-openclash PACKAGE_luci-app-adguardhome PACKAGE_adguardhome \
     PACKAGE_dnsmasq-full PACKAGE_wpad-openssl PACKAGE_zram-swap \
+    PACKAGE_libip4tc PACKAGE_libip6tc PACKAGE_libustream-openssl \
     PACKAGE_kmod-usb-net-cdc-ether PACKAGE_kmod-usb-net-rndis \
     PACKAGE_mwan3 PACKAGE_luci-app-mwan3; do
-    grep -Fx "CONFIG_$option=y" .config
+    if ! grep -Fx "CONFIG_$option=y" .config; then
+        echo "Required option was not enabled by make defconfig: CONFIG_$option" >&2
+        exit 1
+    fi
 done
+if grep -Ex 'CONFIG_PACKAGE_libustream-(mbedtls|wolfssl)=[ym]' .config; then
+    echo 'Another TLS backend conflicts with libustream-openssl' >&2
+    exit 1
+fi
 
 echo "The upstream RF power override is deliberately not applied. Standard OpenWrt regulatory limits remain in force."
