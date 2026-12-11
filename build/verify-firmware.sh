@@ -11,8 +11,17 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export LC_ALL=C
 
-awk '{ print $1 }' "$manifest" | sort -u > "$work/packages"
-sort -u "$reference" > "$work/reference"
+if [[ ! -s "$manifest" ]]; then
+    echo "Build manifest is missing or empty: $manifest" >&2
+    exit 1
+fi
+
+awk '{ sub(/\r$/, ""); print $1 }' "$manifest" | sort -u > "$work/packages"
+awk '{ sub(/\r$/, ""); if (NF) print $1 }' "$reference" | sort -u > "$work/reference"
+if [[ ! -s "$work/packages" || ! -s "$work/reference" ]]; then
+    echo "Could not parse build or reference package manifest" >&2
+    exit 1
+fi
 comm -23 "$work/reference" "$work/packages" > "$work/missing"
 if [[ -s "$work/missing" ]]; then
     echo "Missing packages from the reference image:"
