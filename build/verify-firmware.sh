@@ -53,7 +53,10 @@ else:
     sys.exit("SquashFS not found in sysupgrade image")
 PY
 )"
-unsquashfs -offset "$offset" -no-xattrs -d "$work/root" "$image"
+# GitHub-hosted runners do not grant the verifier permission to create device
+# nodes such as /dev/console. They are irrelevant to the file and package
+# checks below, so skip them while extracting the root filesystem.
+unsquashfs -offset "$offset" -no-xattrs -no-dev -d "$work/root" "$image"
 root="$work/root"
 test -s "$root/usr/lib/lua/luci/i18n/base.zh-cn.lmo"
 test -s "$root/usr/lib/lua/luci/i18n/argon-config.zh-cn.lmo"
