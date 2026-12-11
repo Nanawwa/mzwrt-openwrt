@@ -32,5 +32,8 @@ uci commit firewall
 uci set network.globals.packet_steering='1'
 uci commit network
 
+# The mwan3 package owns /etc/config/mwan3. Install the local policy after packages.
+cp /etc/rax3000m/mwan3 /etc/config/mwan3
+
 /etc/init.d/mwan3 enable
 exit 0

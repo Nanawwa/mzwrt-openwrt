@@ -65,9 +65,10 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           cp "${GITHUB_WORKSPACE}/build/rax3000m.config" .config
-          mkdir -p package/base-files/files/etc/uci-defaults package/base-files/files/etc/config
+          mkdir -p package/base-files/files/etc/uci-defaults package/base-files/files/etc/rax3000m
           cp "${GITHUB_WORKSPACE}/build/99-rax3000m-network" package/base-files/files/etc/uci-defaults/99-rax3000m-network
-          cp "${GITHUB_WORKSPACE}/build/mwan3" package/base-files/files/etc/config/mwan3
+          chmod 0755 package/base-files/files/etc/uci-defaults/99-rax3000m-network
+          cp "${GITHUB_WORKSPACE}/build/mwan3" package/base-files/files/etc/rax3000m/mwan3
           make defconfig
           for option in \
             TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m \
