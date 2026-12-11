@@ -24,7 +24,11 @@
 
 构建复刻发布镜像内实际安装的 294 项包及其传递依赖，涵盖 Argon 主题、简体中文、OpenClash、AdGuardHome、USB 存储、BBR、fq_pie、zram、NTFS3、exFAT、ext4、Wi-Fi 和硬件加密依赖。另加 Tailscale、WoL、USB 共享及 mwan3 所需包。OpenClash、Argon 和 AdGuardHome 直接使用该次构建日志关联的公开 feed revision。
 
-首启设置与上游脚本效果对齐，默认 LuCI 中文和 Argon 主题、上海时区、NTP、packet steering、软件及硬件 flow offloading、conntrack 与 TCP 调优。`fstrim` 与 `f2fsck` 包也已纳入。上游说明建议定期运行 `fstrim`，公开镜像中没有发现定时任务配置，因此本构建提供命令但不擅自安排周期。新增 USB ECM/RNDIS、mwan3、LuCI mwan3、所需 iptables 包、Tailscale、WoL，并把默认 LAN 设为此前现场使用的 `192.168.20.1`。软件和硬件卸载按 MzWrt 发布镜像的首启配置启用。由于本构建新增 mwan3，双 WAN 切换时仍需在实机确认策略路由与卸载行为。
+首启设置与上游脚本效果对齐，默认 LuCI 中文和 Argon 主题、上海时区、NTP、packet steering、conntrack 与 TCP 调优。`fstrim` 与 `f2fsck` 包也已纳入。上游说明建议定期运行 `fstrim`，公开镜像中没有发现定时任务配置，因此本构建提供命令但不擅自安排周期。新增 USB ECM/RNDIS、mwan3、LuCI mwan3、所需 iptables 包、Tailscale、WoL，并把默认 LAN 设为此前现场使用的 `192.168.20.1`。
+
+双 WAN 默认使用 LAN3 上的校园网 `wan` 与 U30 Air ECM `wan_usb`。LAN3 从 `br-lan` 移出作为专用校园网口，LAN1、LAN2 和 Wi-Fi 保留为局域网。校园网优先级较高，U30 Air 通过 DHCP 接入，默认用 mwan3 按连接等权分流，并在任一路断线时把新连接切到仍在线的 WAN。LuCI mwan3 提供 `balanced`、`campus_first` 与 `usb_first` 策略。故障切换会影响新连接，既有连接通常需要应用重新连接。设备原有 WAN 插口在此配置中留空。ECM 网卡默认按 Linux 常见名称 `usb0` 配置，若当前内核枚举为其他名称，需在 LuCI 的网络接口页把 `wan_usb` 设备改成实际名称。mwan3 的链路检测使用 `223.5.5.5` 与 `119.29.29.29`。
+
+为保留 mwan3 策略路由，软件与硬件 flow offloading 默认关闭。该设置与 MzWrt 发布镜像的原始首启脚本不同，双 WAN 的分流和故障切换优先于硬件卸载。各 WAN 的实际均衡效果、校园网认证兼容性和 U30 Air 的接口名称需在实机验证。
 
 MzWrt 发布说明还记录了偏向体积的内核、关闭 memcg、MPTCP、io_uring、ELF core、Magic SysRq、DebugFS，以及 OpenSSL 关闭 compression、AFALG、devcrypto 并偏好 ChaCha。当前配置已加入能从公开 24.10.8 配置项直接确认的这些开关。Release 附件未包含 `config.buildinfo`，所以没有把这一部分描述成完整内核配置复原。
 

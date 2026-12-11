@@ -48,6 +48,7 @@ sed -i 's/192\.168\.1\.1/192.168.20.1/g' "$generator"
 overlay=package/base-files/files
 install -D -m 0755 "$build_config/99-mzwrt-network" "$overlay/etc/uci-defaults/99-mzwrt-network"
 install -D -m 0644 "$build_config/98-mzwrt.conf" "$overlay/etc/sysctl.d/98-mzwrt.conf"
+install -D -m 0644 "$build_config/mwan3" "$overlay/etc/config/mwan3"
 install -D -m 0644 "$build_config/openclash-tuning.txt" "$overlay/etc/mzwrt/openclash-tuning.txt"
 
 cp "$build_config/rax3000m.config" .config
@@ -61,6 +62,7 @@ for option in \
     PACKAGE_luci-app-openclash PACKAGE_luci-app-adguardhome PACKAGE_adguardhome \
     PACKAGE_dnsmasq-full PACKAGE_wpad-openssl PACKAGE_zram-swap \
     PACKAGE_libip4tc PACKAGE_libip6tc PACKAGE_libustream-openssl \
+    PACKAGE_kmod-usb-net PACKAGE_kmod-mii \
     PACKAGE_kmod-usb-net-cdc-ether PACKAGE_kmod-usb-net-rndis \
     PACKAGE_mwan3 PACKAGE_luci-app-mwan3; do
     if ! grep -Fx "CONFIG_$option=y" .config; then
