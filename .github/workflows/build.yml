@@ -1,0 +1,132 @@
+name: RAX3000M NAND cloud build
+
+on:
+  push:
+    branches:
+      - 'Closure/rax3000m-experience-build'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rax3000m-nand-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      OPENWRT_COMMIT: 64900e756efa667774214f9c6b17c113222e01f7
+
+    steps:
+      - name: Check out firmware configuration
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          set -euo pipefail
+          sudo swapoff -a || true
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
+
+      - name: Install OpenWrt build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -yqq
+          sudo apt-get install -yqq --no-install-recommends \
+            build-essential clang flex g++ gawk gcc-multilib gettext git \
+            libncurses-dev libssl-dev python3 python3-setuptools rsync \
+            unzip zlib1g-dev file wget curl ccache ecj fastjar \
+            libelf-dev device-tree-compiler qemu-utils
+
+      - name: Fetch pinned OpenWrt source
+        run: |
+          set -euo pipefail
+          git init openwrt
+          git -C openwrt remote add origin https://github.com/openwrt/openwrt.git
+          git -C openwrt fetch --depth=1 origin "${OPENWRT_COMMIT}"
+          git -C openwrt checkout --detach FETCH_HEAD
+          test "$(git -C openwrt rev-parse HEAD)" = "${OPENWRT_COMMIT}"
+          git -C openwrt log -1 --format='%H %s'
+
+      - name: Add pinned Argon theme
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --branch v3.2.1 https://github.com/jerrykuku/luci-theme-argon.git openwrt/package/luci-theme-argon
+
+      - name: Configure RAX3000M NAND image
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          cp "${GITHUB_WORKSPACE}/build/rax3000m.config" .config
+          cp "${GITHUB_WORKSPACE}/build/99-rax3000m-network" package/base-files/files/etc/uci-defaults/99-rax3000m-network
+          cp "${GITHUB_WORKSPACE}/build/mwan3" package/base-files/files/etc/config/mwan3
+          make defconfig
+          for option in \
+            TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m \
+            PACKAGE_luci-theme-argon PACKAGE_luci-i18n-base-zh-cn \
+            PACKAGE_kmod-usb-net-cdc-ether PACKAGE_kmod-usb-net-rndis \
+            PACKAGE_mwan3 PACKAGE_luci-app-mwan3 PACKAGE_tailscale \
+            PACKAGE_etherwake PACKAGE_luci-app-wol \
+            PACKAGE_nlbwmon PACKAGE_luci-app-nlbwmon \
+            PACKAGE_miniupnpd-nftables PACKAGE_luci-app-upnp; do
+            grep -Fx "CONFIG_${option}=y" .config || { echo "Missing ${option}" >&2; exit 1; }
+          done
+          grep -E '^CONFIG_TARGET_.*cmcc_rax3000m=y$' .config
+          grep -E '^CONFIG_PACKAGE_(adguardhome|luci-app-openclash)=' .config || true
+
+      - name: Download package sources
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+          make download -j"$(nproc)"
+          find dl -type f -size -1024c -print -delete || true
+
+      - name: Build firmware
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+          make -j"$(nproc)" || make -j1 V=s
+
+      - name: Verify firmware and package manifest
+        working-directory: openwrt
+        run: |
+          set -euo pipefail
+          out=bin/targets/mediatek/filogic
+          profile=openwrt-mediatek-filogic-cmcc_rax3000m
+          test -s "${out}/${profile}-squashfs-sysupgrade.itb"
+          test -s "${out}/${profile}.manifest"
+          for package in luci-theme-argon luci-i18n-base-zh-cn mwan3 luci-app-mwan3 \
+            tailscale etherwake luci-app-wol nlbwmon luci-app-nlbwmon \
+            miniupnpd-nftables luci-app-upnp kmod-usb-net-cdc-ether; do
+            grep -E "^${package}([[:space:]]|$)" "${out}/${profile}.manifest"
+          done
+          if grep -Eq '^(adguardhome|luci-app-openclash)([[:space:]]|$)' "${out}/${profile}.manifest"; then
+            echo 'Optional AdGuardHome/OpenClash package appeared in the core image unexpectedly' >&2
+            exit 1
+          fi
+
+      - name: Package firmware artifacts
+        run: |
+          set -euo pipefail
+          out=openwrt/bin/targets/mediatek/filogic
+          mkdir -p firmware
+          cp "${out}"/*cmcc_rax3000m-squashfs-sysupgrade.itb firmware/
+          cp "${out}"/*cmcc_rax3000m.manifest firmware/
+          cp "${out}"/config.buildinfo "${out}"/feeds.buildinfo firmware/
+          cp "${GITHUB_WORKSPACE}/docs/INSTALL-AND-TUNING.md" firmware/
+          (cd firmware && sha256sum * > SHA256SUMS)
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RAX3000M-NAND-${{ github.run_number }}
+          path: firmware/*
+          if-no-files-found: error
+          retention-days: 30
