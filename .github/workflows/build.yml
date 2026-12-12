@@ -72,6 +72,8 @@ jobs:
           make defconfig
           for option in \
             TARGET_mediatek_filogic_DEVICE_cmcc_rax3000m \
+            TARGET_ROOTFS_INITRAMFS \
+            PACKAGE_uhttpd PACKAGE_uhttpd-mod-ubus PACKAGE_luci-mod-admin-full \
             PACKAGE_luci-theme-argon PACKAGE_luci-i18n-base-zh-cn \
             PACKAGE_kmod-usb-net-cdc-ether PACKAGE_kmod-usb-net-rndis \
             PACKAGE_mwan3 PACKAGE_luci-app-mwan3 PACKAGE_tailscale \
@@ -104,7 +106,16 @@ jobs:
           profile=openwrt-mediatek-filogic-cmcc_rax3000m
           test -s "${out}/${profile}-squashfs-sysupgrade.itb"
           test -s "${out}/${profile}.manifest"
-          for package in luci-theme-argon luci-i18n-base-zh-cn mwan3 luci-app-mwan3 \
+          for artifact in \
+            '*cmcc_rax3000m-initramfs-recovery.itb' \
+            '*cmcc_rax3000m-nand-ddr3-preloader.bin' \
+            '*cmcc_rax3000m-nand-ddr3-bl31-uboot.fip' \
+            '*cmcc_rax3000m-nand-ddr4-preloader.bin' \
+            '*cmcc_rax3000m-nand-ddr4-bl31-uboot.fip'; do
+            compgen -G "${out}/${artifact}" > /dev/null || { echo "Missing artifact ${artifact}" >&2; exit 1; }
+          done
+          for package in uhttpd uhttpd-mod-ubus luci-mod-network luci-mod-status luci-mod-system \
+            luci-theme-argon luci-i18n-base-zh-cn mwan3 luci-app-mwan3 \
             tailscale etherwake luci-app-wol nlbwmon luci-app-nlbwmon \
             miniupnpd-nftables luci-app-upnp kmod-usb-net-cdc-ether; do
             grep -E "^${package}([[:space:]]|$)" "${out}/${profile}.manifest"
@@ -120,6 +131,11 @@ jobs:
           out=openwrt/bin/targets/mediatek/filogic
           mkdir -p firmware
           cp "${out}"/*cmcc_rax3000m-squashfs-sysupgrade.itb firmware/
+          cp "${out}"/*cmcc_rax3000m-initramfs-recovery.itb firmware/
+          cp "${out}"/*cmcc_rax3000m-nand-ddr3-preloader.bin firmware/
+          cp "${out}"/*cmcc_rax3000m-nand-ddr3-bl31-uboot.fip firmware/
+          cp "${out}"/*cmcc_rax3000m-nand-ddr4-preloader.bin firmware/
+          cp "${out}"/*cmcc_rax3000m-nand-ddr4-bl31-uboot.fip firmware/
           cp "${out}"/*cmcc_rax3000m.manifest firmware/
           cp "${out}"/config.buildinfo "${out}"/feeds.buildinfo firmware/
           cp "${GITHUB_WORKSPACE}/docs/INSTALL-AND-TUNING.md" firmware/

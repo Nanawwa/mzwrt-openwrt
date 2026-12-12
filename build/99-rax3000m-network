@@ -5,18 +5,18 @@ uci set luci.main.lang='zh_cn'
 uci set luci.main.mediaurlbase='/luci-static/argon'
 uci commit luci
 
-# Use LAN3 as the campus DHCP WAN. Keep the factory WAN port available to LAN.
+# Keep the campus uplink on the dedicated WAN port and LAN3 on the LAN bridge.
 lan_bridge="$(uci show network | sed -n "s/^network\.\([^.=]*\)\.name='br-lan'$/\1/p" | head -n 1)"
 [ -n "$lan_bridge" ] || { echo 'br-lan device not found' >&2; exit 1; }
-uci del_list "network.${lan_bridge}.ports=lan3"
-uci set network.wan.device='lan3'
+uci set network.wan.device='eth1'
 uci set network.wan.proto='dhcp'
 uci set network.wan.metric='10'
 uci set network.wan_usb='interface'
 uci set network.wan_usb.proto='dhcp'
-uci set network.wan_usb.device='usb0'
+uci set network.wan_usb.device='eth2'
 uci set network.wan_usb.metric='20'
-uci set network.wan_usb.peerdns='1'
+uci set network.wan_usb.peerdns='0'
+uci set network.wan_usb.dns='223.5.5.5 119.29.29.29'
 uci commit network
 
 wan_zone="$(uci show firewall | sed -n "s/^firewall\.\([^.=]*\)\.name='wan'$/\1/p" | head -n 1)"

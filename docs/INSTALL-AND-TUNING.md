@@ -3,17 +3,24 @@
 ## Before flashing
 
 1. Confirm the router is the RAX3000M **NAND** model. Do not use this image on the eMMC model.
-2. Download the sysupgrade image, manifest, `config.buildinfo`, `feeds.buildinfo`, and `SHA256SUMS` from the same GitHub Actions artifact.
+2. Download the recovery image, sysupgrade image, NAND preloader/FIP pairs, manifest, `config.buildinfo`, `feeds.buildinfo`, and `SHA256SUMS` from the same GitHub Actions artifact.
 3. Verify the image with `sha256sum -c SHA256SUMS`.
-4. Back up the current configuration and recovery files. Keep a known recovery route available before changing bootloader or NAND partitions.
+4. Back up the current configuration and factory data, including Wi-Fi calibration and MAC address data. Keep a known recovery route available before changing bootloader or NAND partitions.
+
+## Which image to use
+
+- If the router already runs a compatible OpenWrt build, use only the `squashfs-sysupgrade.itb` image through LuCI System → Backup / Flash Firmware, or upload it to `/tmp` and run `sysupgrade -T` before `sysupgrade`. A sysupgrade image is not an initial-install image for the vendor firmware.
+- For first installation from vendor firmware, first establish the exact NAND board and memory type, then follow a device-specific recovery procedure to boot the `initramfs-recovery.itb`. The preloader and FIP files are bootloader components. They are not routine upgrade files. Use only the NAND pair matching the board's DDR type. Never flash the eMMC pair on NAND hardware, or guess DDR3 versus DDR4.
+- From the temporary recovery system, confirm the model, NAND layout, and running initramfs before installing the sysupgrade image. Do not write preloader/FIP or erase NAND by copying generic commands without confirming the board's actual partition map and recovery method.
+- The build artifact includes both NAND DDR3 and DDR4 preloader/FIP pairs for identification and recovery planning. They are alternatives, not a set to flash together.
 
 ## First boot network
 
 The default LAN address is `192.168.20.1`.
 
-- Connect the campus uplink to LAN3. It gets an address by DHCP from the already-authenticating upstream router.
-- Set the U30 Air USB networking mode to CDC-ECM, connect it to the RAX3000M USB port, and confirm the U30 Air itself has mobile data service. Its interface is configured as DHCP on `usb0`.
-- LAN1, LAN2, and Wi-Fi remain on the LAN bridge.
+- Connect the already-authenticating campus upstream router to the dedicated WAN port. The router receives an address by DHCP.
+- Set the U30 Air USB networking mode to CDC-ECM and connect it to the RAX3000M USB port. Confirm the U30 Air is sharing its mobile data connection. On the tested RAX3000M and ZTE CDC Ethernet device, the interface is `eth2` and uses DHCP.
+- LAN1, LAN2, LAN3, and Wi-Fi remain on the LAN bridge. LAN3 is available for the Debian host.
 - mwan3 uses equal weights for new connections. It checks both links and stops assigning new connections to a link that fails its health checks. Existing sessions can reconnect when their selected WAN drops.
 - Test with two or more simultaneous downloads or clients to see combined aggregate use. A single TCP flow remains on one uplink.
 
