@@ -65,6 +65,7 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           cp "${GITHUB_WORKSPACE}/build/rax3000m.config" .config
+          mkdir -p package/base-files/files/etc/uci-defaults package/base-files/files/etc/config
           cp "${GITHUB_WORKSPACE}/build/99-rax3000m-network" package/base-files/files/etc/uci-defaults/99-rax3000m-network
           cp "${GITHUB_WORKSPACE}/build/mwan3" package/base-files/files/etc/config/mwan3
           make defconfig
